@@ -102,21 +102,22 @@ handle_events :: proc(state: ^Game_State) {
 			if event.key.scancode == .DOWN && state.mode == .pitch {
 				resized_needed = true
 				state.scroll_coord[1] += int(state.scroll_delta)
+				if state.scroll_coord[1] >= 1200 do state.scroll_coord[1] = 1200
 				fmt.println("Adding to the scrolling")
 			} else if event.key.scancode == .UP && state.mode == .pitch {
 				resized_needed = true
 				state.scroll_coord[1] -= int(state.scroll_delta)
-				if state.scroll_coord[1] < -100 do state.scroll_coord[1] = -100
+				if state.scroll_coord[1] < -40 * int(state.scroll_delta) do state.scroll_coord[1] = -40 * int(state.scroll_delta)
 				fmt.println("Adding to the scrolling")
 			} else if event.key.scancode == .RIGHT && state.mode == .pitch {
 				resized_needed = true
 				state.scroll_coord[0] += int(state.scroll_delta)
+				if state.scroll_coord[0] >= 500 do state.scroll_coord[0] = 500
 				fmt.println("Adding to the scrolling")
-
 			} else if event.key.scancode == .LEFT && state.mode == .pitch {
 				resized_needed = true
 				state.scroll_coord[0] -= int(state.scroll_delta)
-				if state.scroll_coord[0] < -100 do state.scroll_coord[0] = -100
+				if state.scroll_coord[0] < -40 * int(state.scroll_delta) do state.scroll_coord[0] = -40 * int(state.scroll_delta)
 				fmt.println("Adding to the scrolling")
 			} else if event.key.scancode == .KP_PLUS {
 				resized_needed = true

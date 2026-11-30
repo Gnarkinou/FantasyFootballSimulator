@@ -64,7 +64,11 @@ init_pitch :: proc(state: ^Game_State) {
 					path = "sources/tiles_pitch/pitch_2/middle_circle_down.png"
 				}
 			case HEIGHT_TILES_PITCH - 2:
-				path = "sources/tiles_pitch/pitch_2/border_bottom_marks.png"
+				if j == WIDTH_TILES_PITCH - 1 {
+					path = "sources/tiles_pitch/pitch_2/border_corner_bottom_right.png"
+				} else if j == 0 {
+					path = "sources/tiles_pitch/pitch_2/border_corner_bottom_left.png"
+				}
 			case HEIGHT_TILES_PITCH - 1:
 				path = "sources/tiles_pitch/pitch_2/border_top_marks.png"
 				state.list_grid_pitch[j][i].is_touchdown = true
