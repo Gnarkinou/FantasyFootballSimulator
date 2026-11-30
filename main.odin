@@ -118,8 +118,21 @@ handle_events :: proc(state: ^Game_State) {
 				state.scroll_coord[0] -= int(state.scroll_delta)
 				if state.scroll_coord[0] < -100 do state.scroll_coord[0] = -100
 				fmt.println("Adding to the scrolling")
+			} else if event.key.scancode == .KP_PLUS {
+				resized_needed = true
+				state.zoom += 1
+				if state.zoom >= state.zoom_max do state.zoom = state.zoom_max
+				fmt.println("Zooming in")
+			} else if event.key.scancode == .KP_MINUS {
+				resized_needed = true
+				state.zoom -= 1
+				if state.zoom <= 0 do state.zoom = 1
+				fmt.println("Zooming out")
 			}
-			fmt.println(state.scroll_coord)
+
+			fmt.println("Clicked on: ", event.key.scancode)
+			fmt.println("Coordonates: ", state.scroll_coord)
+			fmt.println("Zoom factor: ", state.zoom)
 			if resized_needed do resize_pitch_tiles_rect(state)
 		case .MOUSE_MOTION: //when the mouse move
 

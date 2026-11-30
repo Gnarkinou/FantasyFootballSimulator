@@ -9,8 +9,12 @@ resize_pitch_tiles_rect :: proc(state: ^Game_State) {
 	for i := 0; i < HEIGHT_TILES_PITCH; i += 1 {
 		for j := 0; j < WIDTH_TILES_PITCH; j += 1 {
 			tile := &state.list_grid_pitch[j][i]
-			tile.tile_rect.x = f32(TILE_SIZE * j * int(state.zoom) - state.scroll_coord[0])
-			tile.tile_rect.y = f32(TILE_SIZE * i * int(state.zoom) - state.scroll_coord[1])
+			tile.tile_rect.x = f32(
+				TILE_SIZE * j * int(state.zoom) - state.scroll_coord[0] * int(state.zoom),
+			)
+			tile.tile_rect.y = f32(
+				TILE_SIZE * i * int(state.zoom) - state.scroll_coord[1] * int(state.zoom),
+			)
 			tile.tile_rect.w = f32(TILE_SIZE * int(state.zoom))
 			tile.tile_rect.h = f32(TILE_SIZE * int(state.zoom))
 		}
