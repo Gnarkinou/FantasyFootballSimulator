@@ -21,12 +21,14 @@ Game_State :: struct {
 	is_pause:                             bool,
 	scroll_delta:                         u8,
 	list_grid_pitch:                      [WIDTH_TILES_PITCH][HEIGHT_TILES_PITCH]Ground_Tile,
+	max_player_team:                      u8,
 	list_grid_pitch_replacement_player:   [16]Ground_Tile,
 	list_grid_pitch_replacement_opponent: [16]Ground_Tile,
+	selected_first_grid:                  ^Ground_Tile,
+	selected_second_grid:                 ^Ground_Tile,
 	font:                                 ^ttf.Font,
 	mode:                                 Game_Mode,
 	pitch_state:                          Pitch_phase,
-	max_player_team:                      u8,
 }
 
 Game_Mode :: enum {
@@ -51,6 +53,7 @@ Ground_Tile :: struct {
 	is_touchdown:     bool,
 	is_selected:      bool,
 	is_hovered:       bool,
+	is_path:          bool,
 }
 
 main :: proc() {
@@ -104,56 +107,11 @@ main :: proc() {
 }
 
 handle_events :: proc(state: ^Game_State) {
-	event: sdl.Event
-	for sdl.PollEvent(&event) {
-		#partial switch event.type {
-		case .QUIT:
-			state.is_running = false
-		case .KEY_DOWN:
-			resized_needed: bool = false
-			fmt.println("The key pressed is: ", event.key.scancode)
-			if event.key.scancode == .ESCAPE do state.is_running = false
-			if event.key.scancode == .DOWN && state.mode == .pitch {
-				resized_needed = true
-				state.scroll_coord[1] += int(state.scroll_delta)
-				if state.scroll_coord[1] >= 1200 do state.scroll_coord[1] = 1200
-				fmt.println("Adding to the scrolling")
-			} else if event.key.scancode == .UP && state.mode == .pitch {
-				resized_needed = true
-				state.scroll_coord[1] -= int(state.scroll_delta)
-				if state.scroll_coord[1] < -40 * int(state.scroll_delta) do state.scroll_coord[1] = -40 * int(state.scroll_delta)
-				fmt.println("Adding to the scrolling")
-			} else if event.key.scancode == .RIGHT && state.mode == .pitch {
-				resized_needed = true
-				state.scroll_coord[0] += int(state.scroll_delta)
-				if state.scroll_coord[0] >= 500 do state.scroll_coord[0] = 500
-				fmt.println("Adding to the scrolling")
-			} else if event.key.scancode == .LEFT && state.mode == .pitch {
-				resized_needed = true
-				state.scroll_coord[0] -= int(state.scroll_delta)
-				if state.scroll_coord[0] < -40 * int(state.scroll_delta) do state.scroll_coord[0] = -40 * int(state.scroll_delta)
-				fmt.println("Adding to the scrolling")
-			} else if event.key.scancode == .KP_PLUS {
-				resized_needed = true
-				state.zoom += 1
-				if state.zoom >= state.zoom_max do state.zoom = state.zoom_max
-				fmt.println("Zooming in")
-			} else if event.key.scancode == .KP_MINUS {
-				resized_needed = true
-				state.zoom -= 1
-				if state.zoom <= 0 do state.zoom = 1
-				fmt.println("Zooming out")
-			}
-
-			fmt.println("Clicked on: ", event.key.scancode)
-			fmt.println("Coordonates: ", state.scroll_coord)
-			fmt.println("Zoom factor: ", state.zoom)
-			if resized_needed do resize_pitch_tiles_rect(state)
-		case .MOUSE_MOTION: //when the mouse move
-
-		//state.mouse_coord[0] = event.motion.x
-		//state.mouse_coord[1] = event.motion.y
-		}
+	#partial switch state.mode {
+	case .pitch:
+		handle_events_pitch(state)
+	case .home:
+		fmt.println("Running the placeholder handle_events_home")
 	}
 }
 
@@ -171,5 +129,6 @@ render :: proc(state: ^Game_State) {
 }
 
 clear_all :: proc(state: ^Game_State) {
+	fmt.println("Calling clear all")
 	clear_pitch(state)
 }

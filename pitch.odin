@@ -33,6 +33,16 @@ resize_pitch_tiles_rect :: proc(state: ^Game_State) {
 		tile.tile_rect.w = f32(TILE_SIZE * int(state.zoom))
 		tile.tile_rect.h = f32(TILE_SIZE * int(state.zoom))
 
+		tile2 := &state.list_grid_pitch_replacement_opponent[i]
+		tile2.tile_rect.x = f32(
+			TILE_SIZE * (WIDTH_TILES_PITCH + 3) * int(state.zoom) -
+			state.scroll_coord[0] * int(state.zoom),
+		)
+		tile2.tile_rect.y = f32(
+			TILE_SIZE * (i + 1) * int(state.zoom) - state.scroll_coord[1] * int(state.zoom),
+		)
+		tile2.tile_rect.w = f32(TILE_SIZE * int(state.zoom))
+		tile2.tile_rect.h = f32(TILE_SIZE * int(state.zoom))
 	}
 }
 
@@ -40,7 +50,7 @@ init_pitch :: proc(state: ^Game_State) {
 	path: string
 
 	#partial switch state.pitch_state {
-	case .placement_player:
+	case .placement_player, .placement_opponent:
 		for i := 0; i < int(state.max_player_team); i += 1 {
 			path = "sources/tiles_pitch/pitch_2/grass_1.png"
 			tile := &state.list_grid_pitch_replacement_player[i]
@@ -58,6 +68,16 @@ init_pitch :: proc(state: ^Game_State) {
 			)
 			tile.tile_rect.w = f32(TILE_SIZE * int(state.zoom))
 			tile.tile_rect.h = f32(TILE_SIZE * int(state.zoom))
+
+			tile2.tile_rect.x = f32(
+				TILE_SIZE * (WIDTH_TILES_PITCH + 3) * int(state.zoom) -
+				state.scroll_coord[0] * int(state.zoom),
+			)
+			tile2.tile_rect.y = f32(
+				TILE_SIZE * (i + 1) * int(state.zoom) - state.scroll_coord[1] * int(state.zoom),
+			)
+			tile2.tile_rect.w = f32(TILE_SIZE * int(state.zoom))
+			tile2.tile_rect.h = f32(TILE_SIZE * int(state.zoom))
 
 			c_path := strings.clone_to_cstring(path, context.temp_allocator)
 			if len(c_path) == 0 || len(path) == 0 {
@@ -84,6 +104,10 @@ init_pitch :: proc(state: ^Game_State) {
 			path = "sources/tiles_pitch/pitch_2/grass_1.png"
 			tile := &state.list_grid_pitch[j][i]
 			tile.is_touchdown = false
+			tile.has_ball = false
+			tile.has_player = false
+			tile.is_hovered = false
+			tile.is_selected = false
 			tile.is_outside_pitch = false
 			tile.tile_rect.x = f32(TILE_SIZE * j * int(state.zoom) - state.scroll_coord[0])
 			tile.tile_rect.y = f32(TILE_SIZE * i * int(state.zoom) - state.scroll_coord[1])
@@ -130,11 +154,6 @@ init_pitch :: proc(state: ^Game_State) {
 				state.list_grid_pitch[j][i].is_touchdown = true
 			}
 
-			tile.has_ball = false
-			tile.has_player = false
-			tile.is_hovered = false
-			tile.is_selected = false
-
 			c_path := strings.clone_to_cstring(path, context.temp_allocator)
 			if len(c_path) == 0 || len(path) == 0 {
 				fmt.println("Error loading the c_path of: ", path)
@@ -165,13 +184,21 @@ draw_pitch :: proc(state: ^Game_State) {
 				continue
 			}
 			sdl.RenderTexture(state.renderer, tile.texture, nil, &tile.tile_rect)
+
+			if tile.is_hovered {
+				sdl.SetRenderDrawColor(state.renderer, 0, 0, 40, 50)
+				sdl.RenderFillRect(state.renderer, &tile.tile_rect)
+			}
+			if tile.is_selected {
+				sdl.SetRenderDrawColor(state.renderer, 180, 0, 00, 70)
+				sdl.RenderFillRect(state.renderer, &tile.tile_rect)
+			}
 		}
 	}
 
 	#partial switch state.pitch_state {
-	case .placement_player:
+	case .placement_player, .placement_opponent:
 		for &tile in state.list_grid_pitch_replacement_player {
-			//fmt.println(tile)
 			if tile.tile_rect.x > SCREEN_WIDTH || tile.tile_rect.x < -tile.tile_rect.w do continue
 			if tile.tile_rect.y < -tile.tile_rect.h || tile.tile_rect.y > SCREEN_HEIGHT do continue
 			if tile.texture == nil {
@@ -179,11 +206,189 @@ draw_pitch :: proc(state: ^Game_State) {
 				continue
 			}
 			sdl.RenderTexture(state.renderer, tile.texture, nil, &tile.tile_rect)
+
+			if tile.is_hovered {
+				sdl.SetRenderDrawColor(state.renderer, 0, 0, 40, 50)
+				sdl.RenderFillRect(state.renderer, &tile.tile_rect)
+			}
+
+		}
+
+		for &tile in state.list_grid_pitch_replacement_opponent {
+			if tile.tile_rect.x > SCREEN_WIDTH || tile.tile_rect.x < -tile.tile_rect.w do continue
+			if tile.tile_rect.y < -tile.tile_rect.h || tile.tile_rect.y > SCREEN_HEIGHT do continue
+			if tile.texture == nil {
+				fmt.println("Error loading tile texture from list_grid_pitch_replacement_player")
+				continue
+			}
+			sdl.RenderTexture(state.renderer, tile.texture, nil, &tile.tile_rect)
+
+			if tile.is_hovered {
+				sdl.SetRenderDrawColor(state.renderer, 0, 0, 40, 50)
+				sdl.RenderFillRect(state.renderer, &tile.tile_rect)
+			}
+
 		}
 	}
 }
 
+handle_events_pitch :: proc(state: ^Game_State) {
+	event: sdl.Event
+	for sdl.PollEvent(&event) {
+		#partial switch event.type {
+		case .QUIT:
+			state.is_running = false
+		case .KEY_DOWN:
+			resized_needed: bool = false
+			fmt.println("The key pressed is: ", event.key.scancode)
+			if event.key.scancode == .ESCAPE do state.is_running = false
+			if event.key.scancode == .DOWN {
+				resized_needed = true
+				state.scroll_coord[1] += int(state.scroll_delta)
+				if state.scroll_coord[1] >= 1200 * int(state.zoom) do state.scroll_coord[1] = 1200 * int(state.zoom)
+				fmt.println("Adding to the scrolling")
+			} else if event.key.scancode == .UP {
+				resized_needed = true
+				state.scroll_coord[1] -= int(state.scroll_delta)
+				if state.scroll_coord[1] < -40 * int(state.scroll_delta) do state.scroll_coord[1] = -40 * int(state.scroll_delta)
+				fmt.println("Adding to the scrolling")
+			} else if event.key.scancode == .RIGHT {
+				resized_needed = true
+				state.scroll_coord[0] += int(state.scroll_delta)
+				if state.scroll_coord[0] >= 500 * int(state.zoom) do state.scroll_coord[0] = 500 * int(state.zoom)
+				fmt.println("Adding to the scrolling")
+			} else if event.key.scancode == .LEFT {
+				resized_needed = true
+				state.scroll_coord[0] -= int(state.scroll_delta)
+				if state.scroll_coord[0] < -40 * int(state.scroll_delta) do state.scroll_coord[0] = -40 * int(state.scroll_delta)
+				fmt.println("Adding to the scrolling")
+			} else if event.key.scancode == .KP_PLUS {
+				resized_needed = true
+				state.zoom += 1
+				if state.zoom >= state.zoom_max do state.zoom = state.zoom_max
+				fmt.println("Zooming in")
+			} else if event.key.scancode == .KP_MINUS {
+				resized_needed = true
+				state.zoom -= 1
+				if state.zoom <= 0 do state.zoom = 1
+				fmt.println("Zooming out")
+			}
+
+			fmt.println("Clicked on: ", event.key.scancode)
+			fmt.println("Coordonates: ", state.scroll_coord)
+			fmt.println("Zoom factor: ", state.zoom)
+			if resized_needed do resize_pitch_tiles_rect(state)
+		case .MOUSE_MOTION:
+			mouse_motion_x: f32 = event.motion.x
+			mouse_motion_y: f32 = event.motion.y
+			fmt.println("The mouse coord is: ", mouse_motion_x, mouse_motion_y)
+
+			for &tile_h in state.list_grid_pitch {
+				for &tile in tile_h {
+					if mouse_motion_x < tile.tile_rect.x ||
+					   mouse_motion_x > tile.tile_rect.x + tile.tile_rect.w {
+						tile.is_hovered = false
+						continue
+					}
+					if mouse_motion_y < tile.tile_rect.y ||
+					   mouse_motion_y > tile.tile_rect.y + tile.tile_rect.h {
+						tile.is_hovered = false
+						continue
+					}
+					tile.is_hovered = true
+				}
+			}
+
+			for &tile in state.list_grid_pitch_replacement_player {
+				if mouse_motion_x < tile.tile_rect.x ||
+				   mouse_motion_x > tile.tile_rect.x + tile.tile_rect.w {
+					tile.is_hovered = false
+					continue
+				}
+				if mouse_motion_y < tile.tile_rect.y ||
+				   mouse_motion_y > tile.tile_rect.y + tile.tile_rect.h {
+					tile.is_hovered = false
+					continue
+				}
+				tile.is_hovered = true
+			}
+
+			for &tile in state.list_grid_pitch_replacement_opponent {
+				if mouse_motion_x < tile.tile_rect.x ||
+				   mouse_motion_x > tile.tile_rect.x + tile.tile_rect.w {
+					tile.is_hovered = false
+					continue
+				}
+				if mouse_motion_y < tile.tile_rect.y ||
+				   mouse_motion_y > tile.tile_rect.y + tile.tile_rect.h {
+					tile.is_hovered = false
+					continue
+				}
+				tile.is_hovered = true
+			}
+		case .MOUSE_BUTTON_DOWN:
+			fmt.println("Bouton clicked: ", event.button.button)
+			mouse_motion_x := event.motion.x
+			mouse_motion_y := event.motion.y
+			fmt.println("The mouse is at: ", mouse_motion_x, mouse_motion_y)
+			right_click: u8 = 3
+			left_click: u8 = 1
+			if event.button.button == right_click do clear_selected(state)
+			if event.button.button == left_click do select_tile(state, mouse_motion_x, mouse_motion_y)
+		}
+	}
+}
+
+select_tile :: proc(state: ^Game_State, mouse_x: f32, mouse_y: f32) {
+	fmt.println("Running the select_tile function now...")
+	for &tile_h in state.list_grid_pitch {
+		for &tile in tile_h {
+			if mouse_x < tile.tile_rect.x || mouse_x > tile.tile_rect.x + tile.tile_rect.w do continue
+			if mouse_y < tile.tile_rect.y || mouse_y > tile.tile_rect.y + tile.tile_rect.h do continue
+
+			if state.selected_first_grid == nil {
+				fmt.println("Selecting a first tile !")
+				tile.is_selected = true
+				state.selected_first_grid = &tile
+				continue
+			}
+			if state.selected_first_grid.tile_rect == tile.tile_rect {
+				fmt.println("Same tile selected twice == cancelling the selection !")
+				tile.is_selected = false
+				state.selected_first_grid = {}
+				//if state.selected_second_grid != nil do state.selected_second_grid = {}
+				continue
+			}
+			if state.selected_second_grid == nil {
+				fmt.println("Selecting a second tile !")
+				tile.is_selected = true
+				state.selected_second_grid = &tile
+				continue
+			}
+		}
+	}
+}
+
+clear_selected :: proc(state: ^Game_State) {
+	if state.selected_first_grid != nil {
+		state.selected_first_grid = {}
+	}
+
+	if state.selected_second_grid != nil {
+		state.selected_second_grid = {}
+	}
+
+	for &tile_h in state.list_grid_pitch {
+		for &tile in tile_h {
+			tile.is_selected = false
+		}
+	}
+
+}
+
 clear_pitch :: proc(state: ^Game_State) {
+	fmt.println("Clearing all the pitch tiles")
+	clear_selected(state)
 	for &tile_h in state.list_grid_pitch {
 		for &tile in tile_h {
 			sdl.DestroyTexture(tile.texture)
