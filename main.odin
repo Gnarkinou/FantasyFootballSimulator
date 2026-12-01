@@ -12,22 +12,34 @@ WIDTH_TILES_PITCH :: 15
 HEIGHT_TILES_PITCH :: 28
 
 Game_State :: struct {
-	window:          ^sdl.Window,
-	renderer:        ^sdl.Renderer,
-	scroll_coord:    [2]int,
-	zoom:            u8,
-	zoom_max:        u8,
-	is_running:      bool,
-	is_pause:        bool,
-	scroll_delta:    u8,
-	list_grid_pitch: [WIDTH_TILES_PITCH][HEIGHT_TILES_PITCH]Ground_Tile,
-	font:            ^ttf.Font,
-	mode:            Game_Mode,
+	window:                               ^sdl.Window,
+	renderer:                             ^sdl.Renderer,
+	scroll_coord:                         [2]int,
+	zoom:                                 u8,
+	zoom_max:                             u8,
+	is_running:                           bool,
+	is_pause:                             bool,
+	scroll_delta:                         u8,
+	list_grid_pitch:                      [WIDTH_TILES_PITCH][HEIGHT_TILES_PITCH]Ground_Tile,
+	list_grid_pitch_replacement_player:   [16]Ground_Tile,
+	list_grid_pitch_replacement_opponent: [16]Ground_Tile,
+	font:                                 ^ttf.Font,
+	mode:                                 Game_Mode,
+	pitch_state:                          Pitch_phase,
+	max_player_team:                      u8,
 }
 
 Game_Mode :: enum {
 	pitch,
 	home,
+}
+
+Pitch_phase :: enum {
+	placement_player,
+	placement_opponent,
+	player_turn,
+	opponent_turn,
+	touchdown_celebration,
 }
 
 Ground_Tile :: struct {
@@ -48,14 +60,16 @@ main :: proc() {
 	}
 	defer sdl.Quit()
 
-	state := Game_State {
-		is_running   = true,
-		is_pause     = false,
-		mode         = .pitch,
-		zoom         = 1,
-		zoom_max     = 4,
-		scroll_coord = {0, 0},
-		scroll_delta = 10,
+	state := Game_State { 	// This is state for testing
+		is_running      = true,
+		is_pause        = false,
+		mode            = .pitch,
+		pitch_state     = .placement_player,
+		zoom            = 1,
+		zoom_max        = 4,
+		scroll_coord    = {0, 0},
+		scroll_delta    = 10,
+		max_player_team = 16,
 	}
 
 	state.window = sdl.CreateWindow("Rugby Fantasy Simulator 0.0", SCREEN_WIDTH, SCREEN_HEIGHT, {})
