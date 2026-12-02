@@ -1,3 +1,4 @@
+#+feature dynamic-literals
 package main
 
 import "core:fmt"
@@ -29,19 +30,8 @@ Game_State :: struct {
 	font:                                 ^ttf.Font,
 	mode:                                 Game_Mode,
 	pitch_state:                          Pitch_phase,
-}
-
-Game_Mode :: enum {
-	pitch,
-	home,
-}
-
-Pitch_phase :: enum {
-	placement_player,
-	placement_opponent,
-	player_turn,
-	opponent_turn,
-	touchdown_celebration,
+	list_pitch_players:                   [dynamic]Pitch_Player,
+	list_pitch_opponent_players:          [dynamic]Pitch_Player,
 }
 
 Ground_Tile :: struct {
@@ -54,6 +44,20 @@ Ground_Tile :: struct {
 	is_selected:      bool,
 	is_hovered:       bool,
 	is_path:          bool,
+}
+
+
+Game_Mode :: enum {
+	pitch,
+	home,
+}
+
+Pitch_phase :: enum {
+	placement_player,
+	placement_opponent,
+	player_turn,
+	opponent_turn,
+	touchdown_celebration,
 }
 
 main :: proc() {
