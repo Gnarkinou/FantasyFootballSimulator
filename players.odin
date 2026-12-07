@@ -1,8 +1,10 @@
 #+feature dynamic-literals
 package main
 import "core:fmt"
-//import "core:strings"
+//import "core:path"
+import "core:strings"
 import sdl "vendor:sdl3"
+import img "vendor:sdl3/image"
 import ttf "vendor:sdl3/ttf"
 
 Pitch_Player :: struct {
@@ -11,11 +13,12 @@ Pitch_Player :: struct {
 	race:                Race,
 	coordinate:          [2]u8,
 	rect:                sdl.FRect,
-	texture:             ^sdl.Texture,
 	strenght:            u8,
 	agility:             u8,
 	movement:            u8,
 	armor:               u8,
+	is_selected:         bool,
+	is_hovered:          bool,
 	list_injuries:       [dynamic]Injuries,
 	skill_access_simple: [dynamic]Skill_Access,
 	skill_access_double: [dynamic]Skill_Access,
@@ -26,6 +29,7 @@ Pitch_Player :: struct {
 	skills_mutation:     [dynamic]Mutation_Skills,
 	skills_specials:     [dynamic]Special_Skills,
 	position:            Positions_Players,
+	hasmap_textures:     map[string]^sdl.Texture,
 }
 
 Injuries :: enum {
@@ -98,6 +102,7 @@ generate_player :: proc(state: ^Game_State, p_race: Race, p_position_player: Pos
 		race     = p_race,
 		position = p_position_player,
 	}
+	available_sprites: [dynamic]string = {"front_1", "back_1", "right_1", "left_1"}
 
 	#partial switch p_race {
 	case .human:
@@ -111,6 +116,30 @@ generate_player :: proc(state: ^Game_State, p_race: Race, p_position_player: Pos
 			p.skill_access_simple = {.General_Skills}
 			p.skill_access_double = {.Agility_Skills, .Strenght_Skills}
 			p.value = 50000
+			for sprite_name in available_sprites {
+				switch sprite_name {
+				case "front_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/lineman_front_red.png",
+					)
+				case "back_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/lineman_back_red.png",
+					)
+				case "right_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/lineman_right_red.png",
+					)
+				case "left_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/lineman_left_red.png",
+					)
+				}
+			}
 		case .blitzer:
 			p.name = "Blitzer"
 			p.agility = 3
@@ -166,13 +195,77 @@ generate_player :: proc(state: ^Game_State, p_race: Race, p_position_player: Pos
 			p.skill_access_double = {.Agility_Skills, .Strenght_Skills}
 			p.value = 50000
 		}
-
 	}
 
-	if len(state.list_pitch_players) > int(state.max_player_team) {
+	if len(state.team_player.list_players) > int(state.max_player_team) {
 		fmt.println("Error, state.liste_players is already full, cannot add one more player")
 		return
 	}
-	append(&state.list_pitch_players, p)
-	fmt.println("The list of players is: ", state.list_pitch_players[:])
+
+	append(&state.team_player.list_players, p)
+	fmt.println("The list of players is: ", state.team_player.list_players[:])
+}
+
+load_player_texture :: proc(state: ^Game_State, path: string) -> (texture: ^sdl.Texture) {
+	c_path := strings.clone_to_cstring(path, context.temp_allocator)
+	if len(c_path) == 0 || len(path) == 0 {
+		fmt.println("Error loading the c_path of: ", path)
+		return nil
+	}
+	texture = img.LoadTexture(state.renderer, c_path)
+	if texture == nil {
+		fmt.println("Error loading texture:", path, "Error:", sdl.GetError())
+		return nil
+	}
+	if !sdl.SetTextureBlendMode(texture, sdl.BLENDMODE_BLEND) {
+		fmt.println("Failed to enable texture blending: ", sdl.GetError())
+		sdl.DestroyTexture(texture)
+		return nil
+	}
+	return texture
+}
+
+clear_opponent_players_texture :: proc(state: ^Game_State) {
+	fmt.println("Clearning the opponent teal textures")
+	for &player in state.team_opponent.list_players {
+		for _, &texture in player.hasmap_textures {
+			if texture == nil do continue
+			sdl.DestroyTexture(texture)
+		}
+	}
+	state.team_opponent = {}
+}
+
+clear_players_texture :: proc(state: ^Game_State) {
+	fmt.println("Clearing the player team texture")
+	for &player in state.team_player.list_players {
+		for _, &texture in player.hasmap_textures {
+			if texture == nil do continue
+			sdl.DestroyTexture(texture)
+		}
+	}
+	state.team_player = {}
+}
+
+draw_players :: proc(state: ^Game_State) {
+	for &player in state.team_player.list_players {
+		if player.rect.x > SCREEN_WIDTH || player.rect.x < -player.rect.w do continue
+		if player.rect.y < -player.rect.h || player.rect.y > SCREEN_HEIGHT do continue
+		// BETA testing for now
+		tex := player.hasmap_textures["front_1"]
+		if tex == nil {
+			fmt.println("Error loading tile texture")
+			continue
+		}
+		sdl.RenderTexture(state.renderer, tex, nil, &player.rect)
+		if player.is_hovered {
+			sdl.SetRenderDrawColor(state.renderer, 0, 0, 40, 50)
+			sdl.RenderFillRect(state.renderer, &tile.tile_rect)
+		}
+		if player.is_selected {
+			sdl.SetRenderDrawColor(state.renderer, 180, 0, 00, 70)
+			sdl.RenderFillRect(state.renderer, &tile.tile_rect)
+		}
+
+	}
 }

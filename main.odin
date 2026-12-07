@@ -30,8 +30,14 @@ Game_State :: struct {
 	font:                                 ^ttf.Font,
 	mode:                                 Game_Mode,
 	pitch_state:                          Pitch_phase,
-	list_pitch_players:                   [dynamic]Pitch_Player,
-	list_pitch_opponent_players:          [dynamic]Pitch_Player,
+	team_player:                          Team,
+	team_opponent:                        Team,
+}
+
+Team :: struct {
+	race:         Race,
+	money:        int,
+	list_players: [dynamic]Pitch_Player,
 }
 
 Ground_Tile :: struct {
@@ -103,6 +109,8 @@ main :: proc() {
 	init_pitch(&state)
 	defer clear_all(&state)
 
+	generate_player(&state, .human, .lineman)
+
 	for state.is_running {
 		handle_events(&state)
 		update(&state)
@@ -125,7 +133,7 @@ update :: proc(state: ^Game_State) {
 
 render :: proc(state: ^Game_State) {
 	if !sdl.SetRenderDrawColor(state.renderer, 20, 20, 20, 255) {
-		fmt.println("SetRenderDrawCOlor failed: ", sdl.GetError())
+		fmt.println("SetRenderDrawColor failed: ", sdl.GetError())
 	}
 	if !sdl.RenderClear(state.renderer) do fmt.println("Renderer clear failed: ", sdl.GetError())
 	draw_pitch(state)
@@ -135,4 +143,6 @@ render :: proc(state: ^Game_State) {
 clear_all :: proc(state: ^Game_State) {
 	fmt.println("Calling clear all")
 	clear_pitch(state)
+	clear_opponent_players_texture(state)
+	clear_players_texture(state)
 }
