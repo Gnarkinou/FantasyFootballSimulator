@@ -13,7 +13,9 @@ Pitch_Player :: struct {
 	surname:             string,
 	race:                Race,
 	coordinate:          [2]u8,
+	init_size:           [2]int,
 	rect:                sdl.FRect,
+	tile:                ^Ground_Tile,
 	strenght:            u8,
 	agility:             u8,
 	movement:            u8,
@@ -98,14 +100,43 @@ Race :: enum {
 	skaven,
 }
 
-generate_player :: proc(state: ^Game_State, p_race: Race, p_position_player: Positions_Players) {
+generate_player :: proc(
+	state: ^Game_State,
+	p_race: Race,
+	p_position_player: Positions_Players,
+	is_player: bool = true,
+) {
 	p := Pitch_Player {
 		race        = p_race,
 		position    = p_position_player,
 		is_hovered  = false,
 		is_selected = false,
+		init_size   = {TILE_SIZE, TILE_SIZE},
 	}
-	p.rect = state.list_grid_pitch_replacement_opponent[0].tile_rect // This is BETA for now
+
+
+	if !is_player {
+		i := len(state.team_opponent.list_players)
+		if i > int(state.max_player_team) {
+			fmt.println(
+				"Error, state.list_opponent_players is already full, cannot add one more player",
+			)
+			return
+		}
+		p.rect = state.list_grid_pitch_replacement_opponent[i].tile_rect
+		p.tile = &state.list_grid_pitch_replacement_opponent[i]
+	} else {
+		i := len(state.team_player.list_players)
+		if i > int(state.max_player_team) {
+			fmt.println("Error, state.list_players is already full, cannot add one more player")
+			return
+		}
+
+		i = int(state.max_player_team) - i - 1 // This should be replace, it is only for BeTa debug display
+
+		p.rect = state.list_grid_pitch_replacement_player[i].tile_rect
+		p.tile = &state.list_grid_pitch_replacement_player[i]
+	}
 	available_sprites: [dynamic]string = {"front_1", "back_1", "right_1", "left_1"}
 
 	#partial switch p_race {
@@ -154,6 +185,31 @@ generate_player :: proc(state: ^Game_State, p_race: Race, p_position_player: Pos
 			p.skill_access_double = {.Agility_Skills}
 			p.skills_general = {.block}
 			p.value = 85000
+			for sprite_name in available_sprites {
+				switch sprite_name {
+				case "front_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/blitzer_front_red.png",
+					)
+				case "back_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/blitzer_back_red.png",
+					)
+				case "right_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/blitzer_right_red.png",
+					)
+				case "left_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/blitzer_left_red.png",
+					)
+				}
+			}
+
 		case .thrower:
 			p.name = "Thrower"
 			p.agility = 3
@@ -165,6 +221,31 @@ generate_player :: proc(state: ^Game_State, p_race: Race, p_position_player: Pos
 			p.skills_agility = {.throw}
 			p.skills_general = {.sure_hands}
 			p.value = 75000
+			for sprite_name in available_sprites {
+				switch sprite_name {
+				case "front_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/thrower_front_red.png",
+					)
+				case "back_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/thrower_back_red.png",
+					)
+				case "right_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/thrower_right_red.png",
+					)
+				case "left_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/thrower_left_red.png",
+					)
+				}
+			}
+
 		case .big_boy:
 			p.name = "Ogre"
 			p.agility = 2
@@ -186,6 +267,30 @@ generate_player :: proc(state: ^Game_State, p_race: Race, p_position_player: Pos
 			p.skill_access_double = {.Strenght_Skills}
 			p.skills_agility = {.catch, .dodge}
 			p.value = 75000
+			for sprite_name in available_sprites {
+				switch sprite_name {
+				case "front_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/catcher_front_red.png",
+					)
+				case "back_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/catcher_back_red.png",
+					)
+				case "right_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/catcher_right_red.png",
+					)
+				case "left_1":
+					p.hasmap_textures[sprite_name] = load_player_texture(
+						state,
+						path = "sources/players/humans/catcher_left_red.png",
+					)
+				}
+			}
 		}
 	case .orc:
 		#partial switch p_position_player {
@@ -201,13 +306,10 @@ generate_player :: proc(state: ^Game_State, p_race: Race, p_position_player: Pos
 		}
 	}
 
-	if len(state.team_player.list_players) > int(state.max_player_team) {
-		fmt.println("Error, state.liste_players is already full, cannot add one more player")
-		return
-	}
-
-	append(&state.team_player.list_players, p)
+	if is_player do append(&state.team_player.list_players, p)
+	else do append(&state.team_opponent.list_players, p)
 	fmt.println("The list of players is: ", state.team_player.list_players[:])
+	fmt.println("The list of opponent players is: ", state.team_opponent.list_players[:])
 }
 
 load_player_texture :: proc(state: ^Game_State, path: string) -> (texture: ^sdl.Texture) {
@@ -268,17 +370,12 @@ clear_players_texture :: proc(state: ^Game_State) {
 
 draw_players :: proc(state: ^Game_State) {
 	for &player in state.team_player.list_players {
-		fmt.println("Trying to draw player: ", player.name)
 		if player.rect.x > SCREEN_WIDTH || player.rect.x < -player.rect.w do continue
 		if player.rect.y < -player.rect.h || player.rect.y > SCREEN_HEIGHT do continue
 
-		//
-		// BETA testing for now
-		//
-		fmt.println("OK to draw player !")
 		tex := player.hasmap_textures["front_1"]
 		if tex == nil {
-			fmt.println("Error loading player rect texture")
+			fmt.println("Error loading player rect texture for: ", player.name)
 			continue
 		}
 		sdl.RenderTexture(state.renderer, tex, nil, &player.rect)
@@ -291,4 +388,39 @@ draw_players :: proc(state: ^Game_State) {
 			sdl.RenderFillRect(state.renderer, &player.rect)
 		}
 	}
+
+	for &player in state.team_opponent.list_players {
+		if player.rect.x > SCREEN_WIDTH || player.rect.x < -player.rect.w do continue
+		if player.rect.y < -player.rect.h || player.rect.y > SCREEN_HEIGHT do continue
+
+		tex := player.hasmap_textures["front_1"]
+		if tex == nil {
+			fmt.println("Error loading player rect texture for: ", player.name)
+			continue
+		}
+		sdl.RenderTexture(state.renderer, tex, nil, &player.rect)
+		if player.is_hovered {
+			sdl.SetRenderDrawColor(state.renderer, 0, 0, 40, 50)
+			sdl.RenderFillRect(state.renderer, &player.rect)
+		}
+		if player.is_selected {
+			sdl.SetRenderDrawColor(state.renderer, 180, 0, 00, 70)
+			sdl.RenderFillRect(state.renderer, &player.rect)
+		}
+	}
+
+}
+
+resize_players_tiles :: proc(state: ^Game_State) {
+	// This is buggy for now formula not good at all
+	// See in pitch for inspiration
+	/*
+	for &player in state.team_player.list_players {
+		if player.rect == {} do continue
+
+		player.rect.x = (player.rect.x - f32(state.scroll_coord.x)) * f32(state.zoom)
+		player.rect.y = (player.rect.y - f32(state.scroll_coord.y) * f32(state.zoom))
+		player.rect.w = f32(player.init_size[0] * int(state.zoom))
+		player.rect.h = f32(player.init_size[1] * int(state.zoom))
+	}*/
 }

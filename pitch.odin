@@ -277,11 +277,15 @@ handle_events_pitch :: proc(state: ^Game_State) {
 			fmt.println("Clicked on: ", event.key.scancode)
 			fmt.println("Coordonates: ", state.scroll_coord)
 			fmt.println("Zoom factor: ", state.zoom)
-			if resized_needed do resize_pitch_tiles_rect(state)
+
+			if resized_needed {
+				resize_pitch_tiles_rect(state)
+				resize_players_tiles(state)
+			}
 		case .MOUSE_MOTION:
 			mouse_motion_x: f32 = event.motion.x
 			mouse_motion_y: f32 = event.motion.y
-			fmt.println("The mouse coord is: ", mouse_motion_x, mouse_motion_y)
+			//fmt.println("The mouse coord is: ", mouse_motion_x, mouse_motion_y)
 
 			for &tile_h in state.list_grid_pitch {
 				for &tile in tile_h {

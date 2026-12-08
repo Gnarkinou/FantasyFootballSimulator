@@ -42,8 +42,10 @@ Team :: struct {
 
 Ground_Tile :: struct {
 	tile_rect:        sdl.FRect,
+	coord:            [2]u8,
 	texture:          ^sdl.Texture,
 	has_player:       bool,
+	player:           ^Pitch_Player,
 	has_ball:         bool,
 	is_outside_pitch: bool,
 	is_touchdown:     bool,
@@ -109,7 +111,7 @@ main :: proc() {
 	init_pitch(&state)
 	defer clear_all(&state)
 
-	generate_player(&state, .human, .lineman)
+	beta_generate_team_player(&state)
 
 	for state.is_running {
 		handle_events(&state)
