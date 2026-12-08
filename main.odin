@@ -137,6 +137,7 @@ render :: proc(state: ^Game_State) {
 	}
 	if !sdl.RenderClear(state.renderer) do fmt.println("Renderer clear failed: ", sdl.GetError())
 	draw_pitch(state)
+	draw_players(state) // THIS IS BETA FOR NOW
 	sdl.RenderPresent(state.renderer)
 }
 

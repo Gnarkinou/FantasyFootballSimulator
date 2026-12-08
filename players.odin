@@ -9,6 +9,7 @@ import ttf "vendor:sdl3/ttf"
 
 Pitch_Player :: struct {
 	name:                string,
+	number:              u8,
 	surname:             string,
 	race:                Race,
 	coordinate:          [2]u8,
@@ -99,9 +100,12 @@ Race :: enum {
 
 generate_player :: proc(state: ^Game_State, p_race: Race, p_position_player: Positions_Players) {
 	p := Pitch_Player {
-		race     = p_race,
-		position = p_position_player,
+		race        = p_race,
+		position    = p_position_player,
+		is_hovered  = false,
+		is_selected = false,
 	}
+	p.rect = state.list_grid_pitch_replacement_opponent[0].tile_rect // This is BETA for now
 	available_sprites: [dynamic]string = {"front_1", "back_1", "right_1", "left_1"}
 
 	#partial switch p_race {
@@ -212,11 +216,26 @@ load_player_texture :: proc(state: ^Game_State, path: string) -> (texture: ^sdl.
 		fmt.println("Error loading the c_path of: ", path)
 		return nil
 	}
-	texture = img.LoadTexture(state.renderer, c_path)
+
+	surface := sdl.LoadSurface(c_path)
+	if surface == nil {
+		fmt.println("Loading surface failed", sdl.GetError())
+		return nil
+	}
+	defer sdl.DestroySurface(surface)
+
+	details := sdl.GetPixelFormatDetails(surface.format)
+	red_key := sdl.MapRGB(details, nil, 255, 0, 0)
+	if !sdl.SetSurfaceColorKey(surface, true, red_key) {
+		fmt.println("Failed to set surface color key: ", sdl.GetError())
+	}
+
+	texture = sdl.CreateTextureFromSurface(state.renderer, surface)
 	if texture == nil {
 		fmt.println("Error loading texture:", path, "Error:", sdl.GetError())
 		return nil
 	}
+
 	if !sdl.SetTextureBlendMode(texture, sdl.BLENDMODE_BLEND) {
 		fmt.println("Failed to enable texture blending: ", sdl.GetError())
 		sdl.DestroyTexture(texture)
@@ -249,23 +268,27 @@ clear_players_texture :: proc(state: ^Game_State) {
 
 draw_players :: proc(state: ^Game_State) {
 	for &player in state.team_player.list_players {
+		fmt.println("Trying to draw player: ", player.name)
 		if player.rect.x > SCREEN_WIDTH || player.rect.x < -player.rect.w do continue
 		if player.rect.y < -player.rect.h || player.rect.y > SCREEN_HEIGHT do continue
+
+		//
 		// BETA testing for now
+		//
+		fmt.println("OK to draw player !")
 		tex := player.hasmap_textures["front_1"]
 		if tex == nil {
-			fmt.println("Error loading tile texture")
+			fmt.println("Error loading player rect texture")
 			continue
 		}
 		sdl.RenderTexture(state.renderer, tex, nil, &player.rect)
 		if player.is_hovered {
 			sdl.SetRenderDrawColor(state.renderer, 0, 0, 40, 50)
-			sdl.RenderFillRect(state.renderer, &tile.tile_rect)
+			sdl.RenderFillRect(state.renderer, &player.rect)
 		}
 		if player.is_selected {
 			sdl.SetRenderDrawColor(state.renderer, 180, 0, 00, 70)
-			sdl.RenderFillRect(state.renderer, &tile.tile_rect)
+			sdl.RenderFillRect(state.renderer, &player.rect)
 		}
-
 	}
 }
