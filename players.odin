@@ -23,6 +23,7 @@ Pitch_Player :: struct {
 	is_selected:         bool,
 	is_hovered:          bool,
 	is_opponent:         bool,
+	has_moved:           bool,
 	list_injuries:       [dynamic]Injuries,
 	skill_access_simple: [dynamic]Skill_Access,
 	skill_access_double: [dynamic]Skill_Access,
@@ -112,12 +113,13 @@ generate_player :: proc(
 		position    = p_position_player,
 		is_hovered  = false,
 		is_selected = false,
+		has_moved   = false,
 		init_size   = {TILE_SIZE, TILE_SIZE},
 	}
-
+	i: int = 0
 
 	if !is_player {
-		i := len(state.team_opponent.list_players)
+		i = len(state.team_opponent.list_players)
 		if i > int(state.max_player_team) {
 			fmt.println(
 				"Error, state.list_opponent_players is already full, cannot add one more player",
@@ -130,7 +132,7 @@ generate_player :: proc(
 		state.list_grid_pitch_replacement_opponent[i].has_player = true
 		state.list_grid_pitch_replacement_opponent[i].player = &p
 	} else {
-		i := len(state.team_player.list_players)
+		i = len(state.team_player.list_players)
 		if i > int(state.max_player_team) {
 			fmt.println("Error, state.list_players is already full, cannot add one more player")
 			return
@@ -312,8 +314,26 @@ generate_player :: proc(
 		}
 	}
 
-	if is_player do append(&state.team_player.list_players, p)
-	else do append(&state.team_opponent.list_players, p)
+	if is_player {
+		append(&state.team_player.list_players, p)
+
+		player := &state.team_player.list_players[len(state.team_player.list_players) - 1]
+		tile := &state.list_grid_pitch_replacement_player[i]
+		player.tile = tile
+		player.rect = tile.tile_rect
+		tile.has_player = true
+		tile.player = player
+	} else {
+		append(&state.team_opponent.list_players, p)
+		player := &state.team_opponent.list_players[len(state.team_opponent.list_players) - 1]
+		tile := &state.list_grid_pitch_replacement_opponent[i]
+		player.tile = tile
+		player.rect = tile.tile_rect
+		tile.has_player = true
+		tile.player = player
+
+
+	}
 	fmt.println("The list of players is: ", state.team_player.list_players[:])
 	fmt.println("The list of opponent players is: ", state.team_opponent.list_players[:])
 }

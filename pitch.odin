@@ -17,6 +17,9 @@ resize_pitch_tiles_rect :: proc(state: ^Game_State) {
 			)
 			tile.tile_rect.w = f32(TILE_SIZE * int(state.zoom))
 			tile.tile_rect.h = f32(TILE_SIZE * int(state.zoom))
+			if !tile.has_player do continue
+			if tile.player == nil do continue
+			tile.player.rect = tile.tile_rect
 		}
 	}
 
@@ -57,6 +60,12 @@ init_pitch :: proc(state: ^Game_State) {
 			tile2 := &state.list_grid_pitch_replacement_opponent[i]
 			tile.is_outside_pitch = true
 			tile2.is_outside_pitch = true
+			tile.has_ball = false
+			tile.has_player = false
+			tile.player = nil
+			tile2.has_ball = false
+			tile2.has_player = false
+			tile2.player = nil
 
 			tile.tile_rect.x = f32(
 				TILE_SIZE * (WIDTH_TILES_PITCH + 2) * int(state.zoom) -
@@ -285,7 +294,6 @@ handle_events_pitch :: proc(state: ^Game_State) {
 		case .MOUSE_MOTION:
 			mouse_motion_x: f32 = event.motion.x
 			mouse_motion_y: f32 = event.motion.y
-			//fmt.println("The mouse coord is: ", mouse_motion_x, mouse_motion_y)
 
 			for &tile_h in state.list_grid_pitch {
 				for &tile in tile_h {
@@ -341,8 +349,10 @@ handle_events_pitch :: proc(state: ^Game_State) {
 			}
 		case .MOUSE_BUTTON_DOWN:
 			fmt.println("Bouton clicked: ", event.button.button)
-			mouse_motion_x := event.motion.x
-			mouse_motion_y := event.motion.y
+			mouse_motion_x := event.button.x
+			//mouse_motion_x := event.motion.x
+			mouse_motion_y := event.button.y
+			//mouse_motion_y := event.motion.y
 			fmt.println("The mouse is at: ", mouse_motion_x, mouse_motion_y)
 			right_click: u8 = 3
 			left_click: u8 = 1
@@ -362,14 +372,48 @@ select_tile :: proc(state: ^Game_State, mouse_x: f32, mouse_y: f32) {
 			if mouse_x < tile.tile_rect.x || mouse_x > tile.tile_rect.x + tile.tile_rect.w do continue
 			if mouse_y < tile.tile_rect.y || mouse_y > tile.tile_rect.y + tile.tile_rect.h do continue
 
-			if tile.has_player && tile.player.is_opponent {
-				tile.player.is_selected = true
-				state.opponent_player_selected = tile.player
+			if tile.has_player {
+				if tile.player == nil {
+					fmt.println("Error with the pointer in tile.player")
+					return
+				}
+				if tile.player.is_opponent {
+					tile.player.is_selected = true
+					state.opponent_player_selected = tile.player
+					return
+				} else if !tile.player.is_opponent {
+					tile.player.is_selected = true
+					if state.player_selected != nil {
+						clear(&state.list_selected_tiles)
+					}
+					state.player_selected = tile.player
+					return
+				}
 			}
-			if tile.has_player && !tile.player.is_opponent {
-				tile.player.is_selected = true
-				state.player_selected = tile.player
+			if !tile.has_player && state.player_selected != nil {
+				fmt.println("Moving a player to pitch !")
+				player := state.player_selected
+				if player == nil {
+					fmt.println("Error getting the player selected information")
+					return
+				}
+				fmt.println("The player selected is: ", player.position)
+
+				if player.tile != nil {
+					player.tile.has_player = false
+					player.tile.player = {}
+				}
+
+				tile.has_player = true
+				tile.player = player
+				player.tile = &tile
+				player.rect = tile.tile_rect
+				player.coordinate = tile.coord
+				player.is_selected = false
+				state.player_selected = nil
+				return
 			}
+
 			fmt.println(
 				"The lenght of the list selected tiles is: ",
 				len(state.list_selected_tiles),
@@ -398,7 +442,6 @@ select_tiles_placement :: proc(state: ^Game_State, mouse_x: f32, mouse_y: f32) {
 	for &tile in state.list_grid_pitch_replacement_opponent {
 		if mouse_x < tile.tile_rect.x || mouse_x > tile.tile_rect.x + tile.tile_rect.w do continue
 		if mouse_y < tile.tile_rect.y || mouse_y > tile.tile_rect.y + tile.tile_rect.h do continue
-
 		if tile.has_player && tile.player.is_opponent {
 			tile.player.is_selected = true
 			state.opponent_player_selected = tile.player
@@ -408,27 +451,10 @@ select_tiles_placement :: proc(state: ^Game_State, mouse_x: f32, mouse_y: f32) {
 			tile.player.is_selected = true
 			state.player_selected = tile.player
 		}
-		fmt.println(state.list_selected_tiles[:])
 
-		if len(state.list_selected_tiles) > 0 {
-			fmt.println("The lenght of the list is :", len(state.list_selected_tiles))
-			if state.list_selected_tiles[len(state.list_selected_tiles) - 1] == &tile {
-				pop(&state.list_selected_tiles)
-				fmt.println("Unselecting the tile")
-				tile.is_selected = false
-				for &t in state.list_selected_tiles {
-					if t == &tile do tile.is_selected = true
-				}
-				return
-			}
-		}
-
-		fmt.println("Selecting a tile !")
-		tile.is_selected = true
-		append(&state.list_selected_tiles, &tile)
 	}
 
-	for &tile in state.list_grid_pitch_replacement_opponent {
+	for &tile in state.list_grid_pitch_replacement_player {
 		if mouse_x < tile.tile_rect.x || mouse_x > tile.tile_rect.x + tile.tile_rect.w do continue
 		if mouse_y < tile.tile_rect.y || mouse_y > tile.tile_rect.y + tile.tile_rect.h do continue
 
@@ -441,25 +467,6 @@ select_tiles_placement :: proc(state: ^Game_State, mouse_x: f32, mouse_y: f32) {
 			tile.player.is_selected = true
 			state.player_selected = tile.player
 		}
-
-		fmt.println(state.list_selected_tiles[:])
-		if len(state.list_selected_tiles) > 0 {
-			fmt.println("The lenght of the list is :", len(state.list_selected_tiles))
-			if state.list_selected_tiles[len(state.list_selected_tiles) - 1] == &tile {
-				pop(&state.list_selected_tiles)
-				fmt.println("Unselecting the tile")
-				tile.is_selected = false
-				for &t in state.list_selected_tiles {
-					if t == &tile do tile.is_selected = true
-				}
-				fmt.println(state.list_selected_tiles[:])
-				return
-			}
-		}
-
-		fmt.println("Selecting a tile !")
-		tile.is_selected = true
-		append(&state.list_selected_tiles, &tile)
 	}
 }
 
