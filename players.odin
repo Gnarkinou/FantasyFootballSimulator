@@ -22,6 +22,7 @@ Pitch_Player :: struct {
 	armor:               u8,
 	is_selected:         bool,
 	is_hovered:          bool,
+	is_opponent:         bool,
 	list_injuries:       [dynamic]Injuries,
 	skill_access_simple: [dynamic]Skill_Access,
 	skill_access_double: [dynamic]Skill_Access,
@@ -123,8 +124,11 @@ generate_player :: proc(
 			)
 			return
 		}
+		p.is_opponent = true
 		p.rect = state.list_grid_pitch_replacement_opponent[i].tile_rect
 		p.tile = &state.list_grid_pitch_replacement_opponent[i]
+		state.list_grid_pitch_replacement_opponent[i].has_player = true
+		state.list_grid_pitch_replacement_opponent[i].player = &p
 	} else {
 		i := len(state.team_player.list_players)
 		if i > int(state.max_player_team) {
@@ -132,10 +136,12 @@ generate_player :: proc(
 			return
 		}
 
-		i = int(state.max_player_team) - i - 1 // This should be replace, it is only for BeTa debug display
-
+		i = int(state.max_player_team) - i - 1 // This should be deleted, it is only for BeTa debug display
+		p.is_opponent = false
 		p.rect = state.list_grid_pitch_replacement_player[i].tile_rect
 		p.tile = &state.list_grid_pitch_replacement_player[i]
+		state.list_grid_pitch_replacement_player[i].has_player = true
+		state.list_grid_pitch_replacement_player[i].player = &p
 	}
 	available_sprites: [dynamic]string = {"front_1", "back_1", "right_1", "left_1"}
 
@@ -347,7 +353,7 @@ load_player_texture :: proc(state: ^Game_State, path: string) -> (texture: ^sdl.
 }
 
 clear_opponent_players_texture :: proc(state: ^Game_State) {
-	fmt.println("Clearning the opponent teal textures")
+	fmt.println("Clearning the opponent team textures")
 	for &player in state.team_opponent.list_players {
 		for _, &texture in player.hasmap_textures {
 			if texture == nil do continue

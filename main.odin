@@ -25,8 +25,11 @@ Game_State :: struct {
 	max_player_team:                      u8,
 	list_grid_pitch_replacement_player:   [16]Ground_Tile,
 	list_grid_pitch_replacement_opponent: [16]Ground_Tile,
-	selected_first_grid:                  ^Ground_Tile,
-	selected_second_grid:                 ^Ground_Tile,
+	list_selected_tiles:                  [dynamic]^Ground_Tile,
+	//selected_first_grid:                  ^Ground_Tile, // A refaire avec une liste dynamic de tiles que l'on peut sélectionner - déselectionner
+	//selected_second_grid:                 ^Ground_Tile,
+	player_selected:                      ^Pitch_Player,
+	opponent_player_selected:             ^Pitch_Player,
 	font:                                 ^ttf.Font,
 	mode:                                 Game_Mode,
 	pitch_state:                          Pitch_phase,
